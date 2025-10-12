@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import WeatherIcons from "@/components/WeatherIcons";
 import Card from "../components/Card";
 import Button from "../components/Button";
@@ -139,8 +139,8 @@ async function fetchWeather(
       time: data.daily.time,
       precipitation_probability_max: data.daily.precipitation_probability_max,
       weather_code: data.daily.weather_code,
-      sunrise: data.daily.sunrise,   // added
-      sunset: data.daily.sunset,     // added
+      sunrise: data.daily.sunrise,  
+      sunset: data.daily.sunset,    
     },
     hourly: {
       time: data.hourly.time,
@@ -250,7 +250,8 @@ function formatClock(iso: string, tz: string) {
   }).format(d);
 }
 
-export default function Home() {
+// Move the main component logic into a separate component
+function HomeContent() {
   const [city, setCity] = useState("");
   const [unit, setUnit] = useState<"metric" | "us">("us");
   const [weather, setWeather] = useState<WeatherData | null>(null);
@@ -1002,11 +1003,11 @@ export default function Home() {
               const href =
                 `/day/${day}?lat=${weather.location.lat}&lon=${weather.location.lon}` +
                 `&unit=${unit}&name=${encodeURIComponent(weather.location.name)}&tz=${encodeURIComponent(weather.timezone)}`;
-              const lo = weather.daily.temperature_2m_min[i];     // ADD
-              const hi = weather.daily.temperature_2m_max[i];     // ADD
-              const span = Math.max(1, spanMax - spanMin);         // ADD
-              const start = ((lo - spanMin) / span) * 100;         // ADD
-              const width = (Math.max(hi - lo, 0) / span) * 100;   // ADD
+              const lo = weather.daily.temperature_2m_min[i];     
+              const hi = weather.daily.temperature_2m_max[i];     
+              const span = Math.max(1, spanMax - spanMin);         
+              const start = ((lo - spanMin) / span) * 100;         
+              const width = (Math.max(hi - lo, 0) / span) * 100;   
 
               return (
                 <Link key={day} href={href} prefetch className="block focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/60 rounded-2xl">
@@ -1209,5 +1210,21 @@ export default function Home() {
         )}
       </div>
     </main>
+  );
+}
+
+// Export wrapped version
+export default function Home() {
+  return (
+    <Suspense fallback={
+      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-slate-50 via-white to-slate-200 dark:from-slate-900 dark:via-slate-950 dark:to-black">
+        <div className="text-center">
+          <div className="inline-block h-8 w-8 animate-spin rounded-full border-4 border-solid border-sky-600 border-r-transparent"></div>
+          <div className="mt-2 text-sm opacity-70">Loading...</div>
+        </div>
+      </div>
+    }>
+      <HomeContent />
+    </Suspense>
   );
 }
