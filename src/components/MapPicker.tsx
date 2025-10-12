@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState, useCallback } from "react";
+import type * as L from "leaflet";
 
 type Props = {
   initial: { lat: number; lon: number };
@@ -9,20 +10,16 @@ type Props = {
   radar?: boolean;
   animateRadar?: boolean;
   radarOpacity?: number;
-  radarStepMs?: number;       // frame duration
+  radarStepMs?: number;
   showRadarControls?: boolean;
   showLayerControls?: boolean; 
 };
 
 type Frame = { time: number; path: string };
 
-type LeafletMap = L.Map;
-type LeafletLayer = L.Layer;
-type LeafletLatLng = L.LatLng;
-type LeafletLayerGroup = L.LayerGroup;
-type LeafletIcon = L.Icon;
-type LeafletDivIcon = L.DivIcon;
-type LeafletMarker = L.Marker;
+interface TileLayerWithOpacity extends L.TileLayer {
+  _targetOpacity?: number;
+}
 
 export default function MapPicker({
   initial,
@@ -36,76 +33,56 @@ export default function MapPicker({
   showLayerControls = true, 
 }: Props) {
   const mapElRef = useRef<HTMLDivElement | null>(null);
-  const mapRef = useRef<LeafletMap | null>(null);
-  const markerRef = useRef<LeafletMarker | null>(null);
-  const radarLayerRef = useRef<LeafletLayer | null>(null);
+  const mapRef = useRef<L.Map | null>(null);
+  const markerRef = useRef<L.Marker | null>(null);
   const framesRef = useRef<Frame[]>([]);
-  const layersCtrlRef = useRef<any>(null); 
-  const timerRef = useRef<any>(null);
-  const radarGroupRef = useRef<any>(null);        
-  const radarLayersRef = useRef<any[]>([]);       
-  const radarLoadedRef = useRef<boolean[]>([]);  
+  const layersCtrlRef = useRef<L.Control.Layers | null>(null);
+  const timerRef = useRef<NodeJS.Timeout | null>(null);
+  const radarGroupRef = useRef<L.LayerGroup | null>(null);
+  const radarLayersRef = useRef<TileLayerWithOpacity[]>([]);
+  const radarLoadedRef = useRef<boolean[]>([]);
 
   const [frameIdx, setFrameIdx] = useState(0);
   const [playing, setPlaying] = useState(animateRadar);
 
-  const setRadarUrl = useCallback((L: any, url: string) => {
-    if (!mapRef.current) return;
-    if (radarLayerRef.current) {
-      (radarLayerRef.current as any).setUrl(url);
-      return;
-    }
-    const layer = L.tileLayer(url, {
-      opacity: radarOpacity,
-      zIndex: 400,
-      crossOrigin: true as any,
-    });
-    layer.addTo(mapRef.current);
-    radarLayerRef.current = layer;
-  }, [radarOpacity]);
-
   const urlForPath = (path: string) =>
     `https://tilecache.rainviewer.com/v2/radar/${path}/512/{z}/{x}/{y}/2/1_1.png`;
 
-  // Cross-fade to a frame if loaded; otherwise do nothing (will render once loaded)
   const showFrame = useCallback((idx: number) => {
     const layers = radarLayersRef.current;
     if (!layers.length) return;
     const clamped = Math.max(0, Math.min(idx, layers.length - 1));
-    // Hide all others, show selected
     layers.forEach((lyr, i) => {
       try {
-        lyr.setOpacity(i === clamped ? (typeof lyr._targetOpacity === "number" ? lyr._targetOpacity : 0.7) : 0);
-        if (i === clamped) lyr.bringToFront?.();
-      } catch {}
+        lyr.setOpacity(i === clamped ? (lyr._targetOpacity ?? 0.7) : 0);
+        if (i === clamped && lyr.bringToFront) lyr.bringToFront();
+      } catch {
+        // Ignore errors
+      }
     });
   }, []);
 
   useEffect(() => {
-    let L: any;
+    let LeafletLib: typeof L;
     let cancelled = false;
 
-    // Ensure the container is pristine before L.map()
     const resetContainer = () => {
-      const el = mapElRef.current as any;
+      const el = mapElRef.current;
       if (!el) return;
-      // Remove Leaflet's internal id and children
       try {
-        el.replaceChildren(); // clears inner HTML
+        el.replaceChildren();
       } catch {
         el.innerHTML = "";
       }
-      if (el._leaflet_id) {
+      const leafletEl = el as HTMLElement & { _leaflet_id?: number };
+      if (leafletEl._leaflet_id) {
         try {
-          delete el._leaflet_id;
+          delete leafletEl._leaflet_id;
         } catch {
-          // fallback: recreate the node (rarely needed)
           const parent = el.parentElement;
           if (parent) {
-            const fresh = el.cloneNode(false) as HTMLElement;
+            const fresh = el.cloneNode(false) as HTMLDivElement;
             parent.replaceChild(fresh, el);
-            // reattach ref
-            // @ts-ignore
             mapElRef.current = fresh;
           }
         }
@@ -115,14 +92,13 @@ export default function MapPicker({
     (async () => {
       const mod = await import("leaflet");
       if (cancelled) return;
-      L = mod.default || mod;
+      LeafletLib = mod.default || mod;
 
-      // Make sure container is clean before mapping
       resetContainer();
       const container = mapElRef.current!;
       if (!container) return;
 
-      const icon = L.icon({
+      const icon = LeafletLib.icon({
         iconUrl: "https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon.png",
         iconRetinaUrl: "https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon-2x.png",
         shadowUrl: "https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png",
@@ -130,55 +106,51 @@ export default function MapPicker({
         iconAnchor: [12, 41],
       });
 
-      // Base maps
-      const streets = L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      const streets = LeafletLib.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
         attribution: "&copy; OpenStreetMap contributors",
         maxZoom: 19,
       });
-      const satellite = L.tileLayer(
+      const satellite = LeafletLib.tileLayer(
         "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
         {
-          attribution:
-            "Tiles &copy; Esri — Source: Esri, i-cubed, USDA, USGS, AEX, GeoEye, Getmapping, Aerogrid, IGN, IGP, UPR-EGP, and the GIS User Community",
+          attribution: "Tiles &copy; Esri",
           maxZoom: 19,
         }
       );
-      const topo = L.tileLayer("https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png", {
-        attribution: "Map data: &copy; OpenStreetMap contributors, SRTM | Map style: &copy; OpenTopoMap (CC-BY-SA)",
+      const topo = LeafletLib.tileLayer("https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png", {
+        attribution: "Map data: &copy; OpenStreetMap contributors, SRTM",
         maxZoom: 17,
       });
-      const baseLayers: Record<string, any> = {
+
+      const baseLayers: Record<string, L.TileLayer> = {
         "Streets (OSM)": streets,
         "Satellite (Esri)": satellite,
         "Topographic (OTM)": topo,
       };
 
-      // Init map (after resetContainer)
-      const map = L.map(container, {
+      const map = LeafletLib.map(container, {
         center: [initial.lat, initial.lon],
         zoom: 6,
         zoomControl: true,
         preferCanvas: false,
         fadeAnimation: true,
         zoomAnimation: true,
-        updateWhenIdle: true,
-        keepBuffer: 4,
       });
+      
       if (cancelled) {
-        try { map.remove(); } catch {}
+        try { map.remove(); } catch { /* ignore */ }
         return;
       }
+      
       mapRef.current = map;
       streets.addTo(map);
 
-      // Layer control
       if (showLayerControls) {
-        const ctrl = L.control.layers(baseLayers, {}, { collapsed: false, position: "topright" });
+        const ctrl = LeafletLib.control.layers(baseLayers, {}, { collapsed: false, position: "topright" });
         ctrl.addTo(map);
         layersCtrlRef.current = ctrl;
       }
 
-      // Build radar stack
       if (radar) {
         try {
           const res = await fetch("https://api.rainviewer.com/public/weather-maps.json", { cache: "no-store" });
@@ -190,29 +162,28 @@ export default function MapPicker({
             const frames: Frame[] = [...past, ...nowcast];
             framesRef.current = frames;
 
-            // Cleanup previous group/layers if any
-            radarGroupRef.current?.remove?.();
-            radarLayersRef.current.forEach((lyr) => lyr.remove?.());
+            radarGroupRef.current?.remove();
+            radarLayersRef.current.forEach((lyr) => lyr.remove());
             radarLayersRef.current = [];
             radarLoadedRef.current = [];
 
-            // Create a layer group to toggle as one overlay
-            const group = L.layerGroup([]);
+            const group = LeafletLib.layerGroup([]);
             radarGroupRef.current = group;
             group.addTo(map);
+            
             if (layersCtrlRef.current) {
               layersCtrlRef.current.addOverlay(group, "Radar");
             }
 
-            // Create one tile layer per frame (hidden), add to group, preload
             frames.forEach((f, i) => {
-              const tl = L.tileLayer(urlForPath(f.path), {
+              const tl = LeafletLib.tileLayer(urlForPath(f.path), {
                 opacity: 0,
-                zIndex: 400 + i,
-                crossOrigin: true as any,
-              });
+                crossOrigin: true,
+              }) as TileLayerWithOpacity;
+              
               tl._targetOpacity = radarOpacity;
               let pending = 0;
+              
               tl.on("loading", () => { pending++; });
               tl.on("load", () => {
                 pending = Math.max(0, pending - 1);
@@ -227,27 +198,16 @@ export default function MapPicker({
             const last = Math.max(frames.length - 1, 0);
             setFrameIdx(last);
             showFrame(last);
-          } else {
-            // Fallback: single latest tile layer
-            const tl = L.tileLayer(
-              "https://tilecache.rainviewer.com/v2/radar/nowcast_0/512/{z}/{x}/{y}/2/1_1.png",
-              { opacity: radarOpacity, zIndex: 450, crossOrigin: true as any }
-            );
-            tl.addTo(map);
-            radarGroupRef.current = L.layerGroup([tl]).addTo(map);
-            if (layersCtrlRef.current) layersCtrlRef.current.addOverlay(radarGroupRef.current, "Radar");
-            radarLayersRef.current = [tl];
-            radarLoadedRef.current = [true];
-            framesRef.current = [];
           }
         } catch {
           if (cancelled || !mapRef.current) return;
-          const tl = L.tileLayer(
+          const tl = LeafletLib.tileLayer(
             "https://tilecache.rainviewer.com/v2/radar/nowcast_0/512/{z}/{x}/{y}/2/1_1.png",
-            { opacity: radarOpacity, zIndex: 450, crossOrigin: true as any }
-          );
+            { opacity: radarOpacity, crossOrigin: true }
+          ) as TileLayerWithOpacity;
+          
           tl.addTo(mapRef.current);
-          radarGroupRef.current = L.layerGroup([tl]).addTo(mapRef.current);
+          radarGroupRef.current = LeafletLib.layerGroup([tl]).addTo(mapRef.current);
           if (layersCtrlRef.current) layersCtrlRef.current.addOverlay(radarGroupRef.current, "Radar");
           radarLayersRef.current = [tl];
           radarLoadedRef.current = [true];
@@ -255,14 +215,15 @@ export default function MapPicker({
         }
       }
 
-      // Marker
-      const marker = L.marker([initial.lat, initial.lon], { draggable: true, icon }).addTo(map);
+      const marker = LeafletLib.marker([initial.lat, initial.lon], { draggable: true, icon }).addTo(map);
       markerRef.current = marker;
+      
       marker.on("dragend", () => {
         const { lat, lng } = marker.getLatLng();
         onChange(lat, lng);
       });
-      map.on("click", (e: any) => {
+      
+      map.on("click", (e: L.LeafletMouseEvent) => {
         marker.setLatLng(e.latlng);
         onChange(e.latlng.lat, e.latlng.lng);
       });
@@ -271,32 +232,31 @@ export default function MapPicker({
     return () => {
       cancelled = true;
       try {
-        clearInterval(timerRef.current);
-        radarGroupRef.current?.remove?.();
-        radarLayersRef.current.forEach((lyr) => lyr.remove?.());
+        if (timerRef.current) clearInterval(timerRef.current);
+        radarGroupRef.current?.remove();
+        radarLayersRef.current.forEach((lyr) => lyr.remove());
         radarLayersRef.current = [];
         radarLoadedRef.current = [];
-        layersCtrlRef.current?.remove?.();
+        layersCtrlRef.current?.remove();
         markerRef.current = null;
         if (mapRef.current) {
           mapRef.current.off();
           mapRef.current.remove();
           mapRef.current = null;
         }
-        // Clean container so next init doesn't throw
-        const el = mapElRef.current as any;
+        const el = mapElRef.current;
         if (el) {
           try { el.replaceChildren(); } catch { el.innerHTML = ""; }
-          try { delete el._leaflet_id; } catch {}
+          const leafletEl = el as HTMLElement & { _leaflet_id?: number };
+          try { delete leafletEl._leaflet_id; } catch { /* ignore */ }
         }
-      } catch {}
+      } catch { /* ignore */ }
     };
   }, [initial.lat, initial.lon, onChange, radar, radarOpacity, showLayerControls, showFrame]);
 
-  // Drive animation (skip to next loaded frame)
   useEffect(() => {
     if (!radar || !animateRadar) return;
-    clearInterval(timerRef.current);
+    if (timerRef.current) clearInterval(timerRef.current);
     if (!playing) return;
 
     const tick = () => {
@@ -304,7 +264,6 @@ export default function MapPicker({
       if (!layers.length) return;
 
       let next = (frameIdx + 1) % layers.length;
-      // If next frame not yet loaded, try to skip forward up to N frames
       const N = layers.length;
       let tries = 0;
       while (tries < N && !radarLoadedRef.current[next]) {
@@ -316,16 +275,16 @@ export default function MapPicker({
     };
 
     timerRef.current = setInterval(tick, Math.max(200, radarStepMs));
-    return () => clearInterval(timerRef.current);
+    return () => {
+      if (timerRef.current) clearInterval(timerRef.current);
+    };
   }, [radar, animateRadar, radarStepMs, playing, frameIdx, showFrame]);
 
-  // Scrub handler
   const onScrub = (idx: number) => {
     setFrameIdx(idx);
     showFrame(idx);
   };
 
-  // Format frame time label in user's local time zone
   const frameTimeLabel = (() => {
     const frames = framesRef.current;
     if (!frames.length) return "Radar";
@@ -334,7 +293,6 @@ export default function MapPicker({
     try {
       const d = new Date(t * 1000);
       const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
-      // Example: "3:45 PM PDT" (locale-aware)
       return new Intl.DateTimeFormat(undefined, {
         hour: "numeric",
         minute: "2-digit",
@@ -351,7 +309,6 @@ export default function MapPicker({
       style={{ height }}
       className="relative rounded-2xl overflow-hidden ring-1 ring-black/10 dark:ring-white/10"
     >
-      {/* Leaflet owns this element; do not render React children inside it */}
       <div ref={mapElRef} className="absolute inset-0 z-0" />
 
       {radar && showRadarControls && (

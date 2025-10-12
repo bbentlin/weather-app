@@ -3,6 +3,20 @@ export const revalidate = 0;
 
 import { NextResponse } from "next/server";
 
+interface GeocodingResult {
+  name: string;
+  admin1?: string;
+  country?: string;
+  latitude: number;
+  longitude: number;
+  population?: number;
+  timezone?: string;
+}
+
+interface GeocodingResponse {
+  results?: GeocodingResult[];
+}
+
 export async function GET(req: Request) {
   try {
     const { searchParams } = new URL(req.url);
@@ -18,8 +32,8 @@ export async function GET(req: Request) {
     url.searchParams.set("format", "json");
     
     const upstream = await fetch(url.toString(), { cache: "no-store" });
-    const data = await upstream.json().catch(() => ({} as any));
-    const results = (data?.results || []).map((r: any) => ({
+    const data = await upstream.json() as GeocodingResponse;
+    const results = (data?.results || []).map((r: GeocodingResult) => ({
       name: r.name,
       admin1: r.admin1,
       country: r.country,

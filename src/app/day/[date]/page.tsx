@@ -5,7 +5,6 @@ import { useParams, useSearchParams, useRouter } from "next/navigation";
 import Card from "@/components/Card";
 import Sparkline from "@/components/Sparkline";
 import Button from "@/components/Button";
-import { Fragment } from "react";
 import WeatherIcons from "@/components/WeatherIcons";
 
 type Unit = "metric" | "us";
@@ -229,8 +228,6 @@ export default function DayPage() {
   }, [timesOfDay, hourIdx]);
 
   // Simple helpers
-  const maxOf = (arr: number[]) => (arr.length ? Math.max(...arr) : NaN);
-  const minOf = (arr: number[]) => (arr.length ? Math.min(...arr) : NaN);
   const round = (n: number, d = 0) => (Number.isFinite(n) ? Number(n.toFixed(d)) : NaN);
 
   return (
@@ -510,8 +507,6 @@ export default function DayPage() {
 
                             const windTxt = `${Math.round(wind[i] || 0)} ${labels.wind}`;
                             const gustTxt = `${Math.round(gust[i] || 0)} ${labels.wind}`;
-                            const precipTxt =
-                              (precip[i] || 0).toFixed(unit === "us" ? 2 : 1) + " " + labels.precip;
                             const pct = Math.max(0, Math.min(100, Math.round(chance[i] || 0)));
                             const cloudPct = Math.max(0, Math.min(100, Math.round(clouds[i] || 0))); 
 

@@ -77,42 +77,7 @@ function unitLabels(unit: "metric" | "us") {
   };
 }
 
-function describe(code: number) {
-  const map: Record<number, string> = {
-    0: "Clear sky",
-    1: "Mainly clear",
-    2: "Partly cloudy",
-    3: "Overcast",
-    45: "Fog",
-    48: "Rime fog",
-    51: "Light drizzle",
-    61: "Light rain",
-    71: "Light snow",
-    80: "Rain showers",
-    95: "Thunderstorm",
-  };
-  return map[code] ?? `Code ${code}`;
-}
 
-async function geocodeCity(city: string): Promise<GeoResult | null> {
-  const url = new URL("https://geocoding-api.open-meteo.com/v1/search");
-  url.searchParams.set("name", city);
-  url.searchParams.set("count", "1");
-  url.searchParams.set("language", "en");
-  url.searchParams.set("format", "json");
-
-  const res = await fetch(url.toString());
-  if (!res.ok) return null;
-  const data = await res.json();
-  const first = data?.results?.[0];
-  if (!first) return null;
-  return {
-    name: [first.name, first.admin1, first.country].filter(Boolean).join(", "),
-    latitude: first.latitude,
-    longitude: first.longitude,
-    country: first.country,
-  };
-}
 
 async function ipName(): Promise<string | null> {
   try {
@@ -267,10 +232,6 @@ function themeFrom(code?: number, isDay?: boolean): string {
   return `bg-gradient-to-br ${light} ${dark}`;
 }
 
-function weekday(dateIso: string) {
-  const d = new Date(dateIso);
-  return d.toLocaleDateString(undefined, { weekday: "short" });
-}
 
 // Format a daily date string ("YYYY-MM-DD") safely for a target timezone
 function weekdayInTz(dateStr: string, tz: string) {
