@@ -11,10 +11,18 @@ type Props = {
   radarOpacity?: number;
   radarStepMs?: number;       // frame duration
   showRadarControls?: boolean;
-  showLayerControls?: boolean; // ADD: show Leaflet layer switcher
+  showLayerControls?: boolean; 
 };
 
 type Frame = { time: number; path: string };
+
+type LeafletMap = L.Map;
+type LeafletLayer = L.Layer;
+type LeafletLatLng = L.LatLng;
+type LeafletLayerGroup = L.LayerGroup;
+type LeafletIcon = L.Icon;
+type LeafletDivIcon = L.DivIcon;
+type LeafletMarker = L.Marker;
 
 export default function MapPicker({
   initial,
@@ -25,18 +33,18 @@ export default function MapPicker({
   radarOpacity = 0.7,
   radarStepMs = 800,
   showRadarControls = true,
-  showLayerControls = true, // ADD
+  showLayerControls = true, 
 }: Props) {
   const mapElRef = useRef<HTMLDivElement | null>(null);
-  const mapRef = useRef<any>(null);
-  const markerRef = useRef<any>(null);
-  const radarLayerRef = useRef<any>(null);
+  const mapRef = useRef<LeafletMap | null>(null);
+  const markerRef = useRef<LeafletMarker | null>(null);
+  const radarLayerRef = useRef<LeafletLayer | null>(null);
   const framesRef = useRef<Frame[]>([]);
-  const layersCtrlRef = useRef<any>(null); // ADD
+  const layersCtrlRef = useRef<any>(null); 
   const timerRef = useRef<any>(null);
-  const radarGroupRef = useRef<any>(null);        // ADD: toggle overlay
-  const radarLayersRef = useRef<any[]>([]);       // ADD: one layer per frame
-  const radarLoadedRef = useRef<boolean[]>([]);   // ADD: loaded flags
+  const radarGroupRef = useRef<any>(null);        
+  const radarLayersRef = useRef<any[]>([]);       
+  const radarLoadedRef = useRef<boolean[]>([]);  
 
   const [frameIdx, setFrameIdx] = useState(0);
   const [playing, setPlaying] = useState(animateRadar);
@@ -44,7 +52,7 @@ export default function MapPicker({
   const setRadarUrl = useCallback((L: any, url: string) => {
     if (!mapRef.current) return;
     if (radarLayerRef.current) {
-      radarLayerRef.current.setUrl(url);
+      (radarLayerRef.current as any).setUrl(url);
       return;
     }
     const layer = L.tileLayer(url, {
@@ -203,7 +211,6 @@ export default function MapPicker({
                 zIndex: 400 + i,
                 crossOrigin: true as any,
               });
-              // @ts-ignore
               tl._targetOpacity = radarOpacity;
               let pending = 0;
               tl.on("loading", () => { pending++; });

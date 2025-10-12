@@ -498,7 +498,7 @@ export default function Home() {
     setLoading(true);
     setError(null);
     try {
-      const perm = await navigator.permissions?.query({ name: "geolocation" as any }).catch(() => null);
+      const perm = await navigator.permissions?.query({ name: "geolocation" as PermissionName }).catch(() => null);
       if (perm?.state === "denied") {
         const ok = await resolveByIP();
         if (!ok) setError("Location permission denied. Enter a city instead.");
@@ -544,7 +544,6 @@ export default function Home() {
       setLoading(true);
       fetchWeather(weather.location.lat, weather.location.lon, weather.location.name, newUnit)
         .then(setWeather)
-        .catch(() => setError("Failed to update units."))
         .finally(() => setLoading(false));
     }
   };
