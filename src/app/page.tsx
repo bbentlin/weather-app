@@ -293,6 +293,9 @@ function HomeContent() {
   const suggestionsRef = useRef<HTMLDivElement | null>(null);
   const pendingArrowDownRef = useRef(false);
 
+  // Debounce timer ref
+  const debounceTimerRef = useRef<NodeJS.Timeout | null>(null);
+
   // Load saved unit preference
   useEffect(() => {
     const saved = (localStorage.getItem("unit") as "metric" | "us") || "us";
@@ -670,19 +673,52 @@ function HomeContent() {
                 type="text"
                 value={city}
                 onChange={(e) => {
-                  setCity(e.target.value);
-                  if (!e.target.value.trim()) {
+                  const val = e.target.value;
+                  setCity(val);
+                  
+                  if (!val.trim()) {
                     setShowSuggestions(false);
                     setSuggestions([]);
                     setFocusIdx(-1);
+                    if (debounceTimerRef.current) {
+                      clearTimeout(debounceTimerRef.current);
+                    }
+                    return;
+                  }
+                  
+                  // Debounce API calls by 300ms
+                  if (debounceTimerRef.current) {
+                    clearTimeout(debounceTimerRef.current);
+                  }
+                  
+                  if (val.length >= 2) {
+                    debounceTimerRef.current = setTimeout(async () => {
+                      try {
+                        const results = await geocodeCityList(val);
+                        setSuggestions(results.slice(0, 8));
+                        setShowSuggestions(results.length > 0);
+                        setFocusIdx(-1);
+                      } catch (err) {
+                        console.error('Failed to fetch suggestions:', err);
+                        setSuggestions([]);
+                        setShowSuggestions(false);
+                      }
+                    }, 300);
                   }
                 }}
                 onFocus={() => {
-                  if (suggestions.length) setShowSuggestions(true);
+                  if (city.trim() && suggestions.length) {
+                    setShowSuggestions(true);
+                  }
                 }}
                 onKeyDown={async (e) => {
                   if (e.key === "Enter") {
                     e.preventDefault();
+                    // Clear any pending debounced search
+                    if (debounceTimerRef.current) {
+                      clearTimeout(debounceTimerRef.current);
+                    }
+                    
                     if (focusIdx >= 0 && suggestions[focusIdx]) {
                       await chooseSuggestion(suggestions[focusIdx]);
                     } else {
@@ -690,16 +726,15 @@ function HomeContent() {
                     }
                   } else if (e.key === "ArrowDown") {
                     e.preventDefault();
-                    if (!suggestions.length) {
-                      pendingArrowDownRef.current = true;
-                      await goToCity();
-                    } else {
-                      setFocusIdx((i) => Math.min(i + 1, suggestions.length - 1));
+                    if (!showSuggestions && suggestions.length) {
+                      setShowSuggestions(true);
+                      setFocusIdx(0);
+                    } else if (suggestions.length) {
+                      setFocusIdx((prev) => Math.min(prev + 1, suggestions.length - 1));
                     }
-                    setShowSuggestions(true);
                   } else if (e.key === "ArrowUp") {
                     e.preventDefault();
-                    setFocusIdx((i) => Math.max(i - 1, -1));
+                    setFocusIdx((prev) => Math.max(prev - 1, -1));
                   } else if (e.key === "Escape") {
                     setShowSuggestions(false);
                     setFocusIdx(-1);
