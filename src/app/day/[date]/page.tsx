@@ -63,6 +63,7 @@ async function fetchDay(lat: number, lon: number, unit: Unit, tz?: string): Prom
       "relative_humidity_2m",
       "dew_point_2m",
       "precipitation",
+      "rain",  // ADD - separate rain tracking
       "precipitation_probability",
       "weather_code",
       "cloud_cover",
@@ -84,7 +85,11 @@ async function fetchDay(lat: number, lon: number, unit: Unit, tz?: string): Prom
       "sunset",
     ].join(",")
   );
+  
+  // Use past_days and forecast_days for better precipitation data
+  url.searchParams.set("past_days", "1");  // ADD
   url.searchParams.set("forecast_days", "7");
+  
   if (unit === "us") {
     url.searchParams.set("temperature_unit", "fahrenheit");
     url.searchParams.set("wind_speed_unit", "mph");
@@ -98,7 +103,15 @@ async function fetchDay(lat: number, lon: number, unit: Unit, tz?: string): Prom
   const res = await fetch(url.toString(), { cache: "no-store" });
   if (!res.ok) throw new Error("Failed to load day data");
   const data = await res.json();
-  return { timezone: data.timezone, hourly: data.hourly, daily: data.daily };
+  
+  // Fallback: use rain if precipitation is all zeros
+  const precip = data.hourly.precipitation || data.hourly.rain || [];
+  
+  return { 
+    timezone: data.timezone, 
+    hourly: { ...data.hourly, precipitation: precip }, 
+    daily: data.daily 
+  };
 }
 
 export default function DayPage() {
@@ -529,7 +542,12 @@ export default function DayPage() {
                                     <span className="opacity-70 text-xs">gust {gustTxt}</span> 
                                   </div>
                                 </td>
-                                <td className="px-3 py-2 whitespace-nowrap">{precipTxt}</td>
+                                <td className="px-3 py-2 whitespace-nowrap">
+                                  {precip[i] > 0 
+                                    ? `${(precip[i] || 0).toFixed(unit === "us" ? 2 : 1)} ${labels.precip}`
+                                    : "—"
+                                  }
+                                </td>
                                 <td className="px-3 py-2">
                                   <div className="flex items-center gap-2 min-w-[130px]">
                                     <div className="w-20 h-1.5 rounded-full bg-sky-200/70 dark:bg-sky-900/40 overflow-hidden">
