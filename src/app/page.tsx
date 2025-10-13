@@ -912,6 +912,22 @@ function HomeContent() {
 
         {!loading && weather && (
           <section ref={resultsRef} className="mb-10">
+            {/* Add location name header */}
+            <div className="mb-4">
+              <h2 className="text-2xl sm:text-3xl font-bold">{weather.location.name}</h2>
+              <div className="text-sm opacity-70 mt-1">
+                {new Date(weather.current.time).toLocaleString(undefined, {
+                  weekday: "long",
+                  year: "numeric",
+                  month: "long",
+                  day: "numeric",
+                  hour: "numeric",
+                  minute: "2-digit",
+                  timeZone: weather.timezone,
+                })}
+              </div>
+            </div>
+
             <div className="grid gap-4 md:grid-cols-5 items-stretch">
               <Card accent="amber" tilt>
                 <div className="flex h-full flex-col">
