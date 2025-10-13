@@ -648,6 +648,25 @@ function HomeContent() {
       .catch(() => setAir(null));
   }, [weather?.location.lat, weather?.location.lon]);
 
+  // Auto-detect location on first load
+  useEffect(() => {
+    // Only run once on mount, and only if no weather data yet
+    if (weather || loading) return;
+    
+    // Check if there's a lat/lon in the URL (user navigated with a link)
+    const lat = sp.get("lat");
+    const lon = sp.get("lon");
+    
+    if (lat && lon) {
+      // URL has coordinates, don't auto-detect
+      return;
+    }
+    
+    // Auto-trigger location detection
+    useMyLocation();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []); // Empty deps = run once on mount
+
   return (
     <main className={`min-h-screen flex flex-col transition-colors duration-500 ${themeClass}`}>
       <Aurora {...aurora} />
