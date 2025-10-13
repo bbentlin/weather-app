@@ -592,22 +592,18 @@ function HomeContent() {
   }
 
   const handleMapPick = async (lat: number, lon: number) => {
-    console.log('Map clicked:', { lat, lon }); // DEBUG
     setPicked({ lat, lon });
     setLoading(true);
     setError(null);
     try {
       const name = (await reverseGeocode(lat, lon)) ?? "Selected location";
-      console.log('Reverse geocoded name:', name); // DEBUG
       const data = await fetchWeather(lat, lon, name, unit);
-      console.log('Fetched weather for:', data.location.name); // DEBUG
       setWeather(data);
       setCity("");
       queueMicrotask(() =>
         resultsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })
       );
     } catch (e) {
-      console.error('Map pick error:', e); // DEBUG
       setError("Failed to load selected location.");
     } finally {
       setLoading(false);

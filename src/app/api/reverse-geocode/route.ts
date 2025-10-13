@@ -52,9 +52,7 @@ export async function GET(req: Request) {
     ].filter(Boolean);
 
     const fullName = parts.join(", ");
-    
-    console.log(`Reverse geocoded: ${lat},${lon} -> ${fullName}`);
-    
+        
     return NextResponse.json({ name: fullName }, {
       headers: {
         'Cache-Control': 'no-cache, no-store, must-revalidate',
