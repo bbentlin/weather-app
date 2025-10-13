@@ -638,7 +638,6 @@ function HomeContent() {
       .catch(() => setAlerts([]));
   }, [weather?.location.lat, weather?.location.lon]);
 
-  // Add useEffect to fetch air quality
   useEffect(() => {
     if (!weather) return setAir(null);
     const base = typeof window !== "undefined" ? window.location.origin : "";
@@ -664,7 +663,6 @@ function HomeContent() {
     
     // Auto-trigger location detection
     useMyLocation();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []); // Empty deps = run once on mount
 
   return (
