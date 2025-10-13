@@ -477,7 +477,7 @@ export default function DayPage() {
 
                   return (
                     <div className="overflow-auto max-h-[60vh] rounded-xl ring-1 ring-black/5 dark:ring-white/10">
-                      <table className="min-w-[840px] w-full text-sm"> 
+                      <table className="min-w-[840px] w-full text-sm">
                         <thead className="sticky top-0 z-10">
                           <tr className="bg-white/80 dark:bg-white/10 backdrop-blur supports-[backdrop-filter:blur(0)]:bg-white/60">
                             <th className="text-left px-3 py-2 font-semibold">Time</th>
@@ -485,8 +485,8 @@ export default function DayPage() {
                             <th className="text-left px-3 py-2 font-semibold">Feels</th>
                             <th className="text-left px-3 py-2 font-semibold">Wind</th>
                             <th className="text-left px-3 py-2 font-semibold">Precip</th>
-                            <th className="text-left px-3 py-2 font-semibold">Clouds</th> 
                             <th className="text-left px-3 py-2 font-semibold">Chance</th>
+                            <th className="text-left px-3 py-2 font-semibold">Clouds</th>
                           </tr>
                         </thead>
                         <tbody>
@@ -507,6 +507,7 @@ export default function DayPage() {
 
                             const windTxt = `${Math.round(wind[i] || 0)} ${labels.wind}`;
                             const gustTxt = `${Math.round(gust[i] || 0)} ${labels.wind}`;
+                            const precipTxt = `${(precip[i] || 0).toFixed(unit === "us" ? 2 : 1)} ${labels.precip}`;
                             const pct = Math.max(0, Math.min(100, Math.round(chance[i] || 0)));
                             const cloudPct = Math.max(0, Math.min(100, Math.round(clouds[i] || 0))); 
 
@@ -517,17 +518,27 @@ export default function DayPage() {
                               >
                                 <td className="px-3 py-2 whitespace-nowrap font-medium">{label}</td>
                                 <td className="px-3 py-2 whitespace-nowrap">
-                                  {Math.round(temps[i])}
-                                  {labels.temp}
+                                  {Math.round(temps[i])}{labels.temp}
                                 </td>
                                 <td className="px-3 py-2 whitespace-nowrap">
-                                  {Math.round(feels[i])}
-                                  {labels.temp}
+                                  {Math.round(feels[i])}{labels.temp}
                                 </td>
                                 <td className="px-3 py-2 whitespace-nowrap">
                                   <div className="flex items-baseline gap-2">
                                     <span className="font-medium">{windTxt}</span>        
                                     <span className="opacity-70 text-xs">gust {gustTxt}</span> 
+                                  </div>
+                                </td>
+                                <td className="px-3 py-2 whitespace-nowrap">{precipTxt}</td>
+                                <td className="px-3 py-2">
+                                  <div className="flex items-center gap-2 min-w-[130px]">
+                                    <div className="w-20 h-1.5 rounded-full bg-sky-200/70 dark:bg-sky-900/40 overflow-hidden">
+                                      <div
+                                        className="h-full bg-sky-600/80 dark:bg-sky-400/90"
+                                        style={{ width: `${pct}%` }}
+                                      />
+                                    </div>
+                                    <span className="tabular-nums">{pct}%</span>
                                   </div>
                                 </td>
                                 <td className="px-3 py-2">
@@ -538,18 +549,7 @@ export default function DayPage() {
                                         style={{ width: `${cloudPct}%` }}
                                       />
                                     </div>
-                                    <span className="tabular-nums">{cloudPct}%</span> {/* FIX */}
-                                  </div>
-                                </td>
-                                <td className="px-3 py-2">
-                                  <div className="flex items-center gap-2 min-w-[130px]">
-                                    <div className="w-20 h-1.5 rounded-full bg-sky-200/70 dark:bg-sky-900/40 overflow-hidden">
-                                      <div
-                                        className="h-full bg-sky-600/80 dark:bg-sky-400/90"
-                                        style={{ width: `${pct}%` }}
-                                      />
-                                    </div>
-                                    <span className="tabular-nums">{pct}%</span> {/* ADD */}
+                                    <span className="tabular-nums">{cloudPct}%</span>
                                   </div>
                                 </td>
                               </tr>
