@@ -30,7 +30,7 @@ export default function Icon() {
             width: "14px",
             height: "14px",
             borderRadius: "50%",
-            background: "linear-gradient(135deg, #fbbf24 0%, #f59e0b 100%",
+            background: "linear-gradient(135deg, #fbbf24 0%, #f59e0b 100%)",
             top: "6px",
             left: "6px",
             boxShadow: "0 0 8px rgba(251, 191, 36, 0.6)",
@@ -69,7 +69,7 @@ export default function Icon() {
             background: "white",
             borderRadius: "50%",
             bottom: "10px",
-            right: "10px",
+            right: "18px",
           }}
         />
       </div>
