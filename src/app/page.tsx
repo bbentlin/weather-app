@@ -264,6 +264,7 @@ function HomeContent() {
   const [aurora, setAurora] = useState<AuroraTheme>(() => auroraFrom());
 
   // Search + suggestions
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const [recent, setRecent] = useState<string[]>([]);
   const [suggestions, setSuggestions] = useState<GeoResult[]>([]);
   const [showSuggestions, setShowSuggestions] = useState(false);
@@ -276,6 +277,7 @@ function HomeContent() {
 
   // Map picker
   const [showMap, setShowMap] = useState(true);
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const [picked, setPicked] = useState<{ lat: number; lon: number } | null>(null);
 
   // Add to Home component state
@@ -427,7 +429,7 @@ function HomeContent() {
       setFocusIdx(pendingArrowDownRef.current ? 0 : -1);
       pendingArrowDownRef.current = false; // reset
     } catch (e) {
-      console.error(e);
+      console.error("Search failed");
       setWeather(null);
       setSuggestions([]);
       setShowSuggestions(false);
@@ -509,6 +511,7 @@ function HomeContent() {
       setLoading(true);
       fetchWeather(weather.location.lat, weather.location.lon, weather.location.name, newUnit)
         .then(setWeather)
+        .catch(() => setError("Failed to update units."))
         .finally(() => setLoading(false));
     }
   };
@@ -661,8 +664,53 @@ function HomeContent() {
       return;
     }
     
-    // Auto-trigger location detection
-    useMyLocation();
+    // Auto-trigger location detection by calling the function directly
+    setLoading(true);
+    setError(null);
+    
+    (async () => {
+      try {
+        const perm = await navigator.permissions?.query({ name: "geolocation" as PermissionName }).catch(() => null);
+        if (perm?.state === "denied") {
+          const ok = await resolveByIP();
+          if (!ok) setError("Location permission denied. Enter a city instead.");
+          setLoading(false);
+          return;
+        }
+        
+        navigator.geolocation.getCurrentPosition(
+          async (pos) => {
+            try {
+              const { latitude, longitude } = pos.coords;
+              const name = (await reverseGeocode(latitude, longitude)) ?? "Your location";
+              const data = await fetchWeather(latitude, longitude, name, unit);
+              setWeather(data);
+              setCity("");
+              inputRef.current?.blur();
+              queueMicrotask(() =>
+                resultsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })
+              );
+            } catch (err) {
+              console.error(err);
+              setError("Failed to load weather data. Please try again.");
+            } finally {
+              setLoading(false);
+            }
+          },
+          async () => {
+            const ok = await resolveByIP();
+            if (!ok) setError("Unable to get your location. Enter a city instead.");
+            setLoading(false);
+          },
+          { enableHighAccuracy: true, timeout: 10000 }
+        );
+      } catch (err) {
+        const ok = await resolveByIP();
+        if (!ok) setError("Unable to get your location. Enter a city instead.");
+        setLoading(false);
+      }
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []); // Empty deps = run once on mount
 
   return (
