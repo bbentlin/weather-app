@@ -297,21 +297,42 @@ function HomeContent() {
     });
     const locationDate = formatter.format(now); // Returns "YYYY-MM-DD"
     
-    // Find the index of today in the daily array
-    const todayIdx = weather.daily.time.findIndex(d => d === locationDate);
+    console.log('Current date in location timezone:', locationDate);
+    console.log('Available dates from API:', weather.daily.time);
     
-    // If today is found, start from today; otherwise start from first available day
-    const startIdx = todayIdx >= 0 ? todayIdx : 0;
+    // Find the index of today in the daily array
+    let todayIdx = weather.daily.time.findIndex(d => d === locationDate);
+    
+    // If today is not found, check if we need to look at yesterday
+    // (API might have shifted to next day but still showing yesterday's data)
+    if (todayIdx === -1) {
+      const yesterday = new Date(now);
+      yesterday.setDate(yesterday.getDate() - 1);
+      const yesterdayStr = formatter.format(yesterday);
+      const yesterdayIdx = weather.daily.time.findIndex(d => d === yesterdayStr);
+      
+      console.log('Today not found, checking yesterday:', yesterdayStr);
+      
+      if (yesterdayIdx !== -1 && yesterdayIdx < weather.daily.time.length - 1) {
+        // If yesterday exists, start from the day after (which should be today)
+        todayIdx = yesterdayIdx + 1;
+      } else {
+        // Start from first available day as fallback
+        todayIdx = 0;
+      }
+    }
+    
+    console.log('Starting forecast from index:', todayIdx, 'Date:', weather.daily.time[todayIdx]);
     
     // Return 5 days starting from today
     return weather.daily.time
-      .slice(startIdx, startIdx + 5)
-      .map((day, idx) => ({ day, i: startIdx + idx }));
+      .slice(todayIdx, todayIdx + 5)
+      .map((day, idx) => ({ day, i: todayIdx + idx }));
   }, [weather]);
 
   // Thermometer scale across the displayed 5 days
-  const spanMin = weather ? Math.min(...weather.daily.temperature_2m_min.slice(0, 5)) : 0; // ADD
-  const spanMax = weather ? Math.max(...weather.daily.temperature_2m_max.slice(0, 5)) : 1; // ADD
+  const spanMin = weather ? Math.min(...weather.daily.temperature_2m_min.slice(0, 5)) : 0; 
+  const spanMax = weather ? Math.max(...weather.daily.temperature_2m_max.slice(0, 5)) : 1; 
 
   const resultsRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
