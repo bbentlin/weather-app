@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import WeatherIcons from "@/components/WeatherIcons";
 import Card from "../components/Card";
 import Button from "../components/Button";
@@ -284,7 +284,30 @@ function HomeContent() {
   const [air, setAir] = useState<{ aqi:number|null; pm25:number|null; pm10:number|null } | null>(null);
 
   const labels = unitLabels(unit);
-  const days = weather ? weather.daily.time.slice(0, 5).map((day, i) => ({ day, i })) : [];
+  const days = useMemo(() => {
+    if (!weather) return [];
+    
+    // Get current date in the location's timezone
+    const now = new Date();
+    const formatter = new Intl.DateTimeFormat('en-CA', { 
+      timeZone: weather.timezone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit'
+    });
+    const locationDate = formatter.format(now); // Returns "YYYY-MM-DD"
+    
+    // Find the index of today in the daily array
+    const todayIdx = weather.daily.time.findIndex(d => d === locationDate);
+    
+    // If today is found, start from today; otherwise start from first available day
+    const startIdx = todayIdx >= 0 ? todayIdx : 0;
+    
+    // Return 5 days starting from today
+    return weather.daily.time
+      .slice(startIdx, startIdx + 5)
+      .map((day, idx) => ({ day, i: startIdx + idx }));
+  }, [weather]);
 
   // Thermometer scale across the displayed 5 days
   const spanMin = weather ? Math.min(...weather.daily.temperature_2m_min.slice(0, 5)) : 0; // ADD
