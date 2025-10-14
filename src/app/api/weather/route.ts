@@ -22,7 +22,7 @@ export async function GET(req: Request) {
     url.searchParams.set("daily", "weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,precipitation_probability_max");
     url.searchParams.set("timezone", "auto");
     url.searchParams.set("forecast_days", "7");
-    url.searchParams.set("past_days", "1"); // ADD THIS LINE - includes yesterday/today
+    url.searchParams.set("past_days", "1"); // this should fix the issue of wrong days 
 
     if (unit === "us") {
       url.searchParams.set("temperature_unit", "fahrenheit");
